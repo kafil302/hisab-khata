@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="bn" dir="ltr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<title>হিসাবখাতা — আয়-ব্যয়ের ডিজিটাল খাতা</title>
+<meta name="description" content="খাতভিত্তিক দৈনন্দিন আয়-ব্যয় ও ঋণের হিসাব রাখার অফলাইন অ্যাপ" />
+<meta name="theme-color" content="#14532D" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" href="./icons/icon-192.png" />
+<link rel="apple-touch-icon" href="./icons/icon-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="হিসাবখাতা" />
+<link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+
+<!-- ==================== পিন লক স্ক্রিন ==================== -->
+<div class="pin-screen" id="pinScreen" style="display:none;">
+  <h2 style="margin-bottom:6px;">🔒 খাতা লক করা আছে</h2>
+  <p style="color:var(--ink-soft); font-size:0.85rem;" id="pinPrompt">পিন দিন</p>
+  <div class="pin-dots" id="pinDots">
+    <span></span><span></span><span></span><span></span>
+  </div>
+  <div class="pin-keypad" id="pinKeypad">
+    <button data-k="1">১</button><button data-k="2">২</button><button data-k="3">৩</button>
+    <button data-k="4">৪</button><button data-k="5">৫</button><button data-k="6">৬</button>
+    <button data-k="7">৭</button><button data-k="8">৮</button><button data-k="9">৯</button>
+    <button data-k="clear">✕</button><button data-k="0">০</button><button data-k="back">⌫</button>
+  </div>
+</div>
+
+<!-- ==================== হেডার ==================== -->
+<header class="app-header">
+  <div class="app-header__row">
+    <div class="app-title"><span class="app-title__mark">হি</span> হিসাবখাতা</div>
+    <button class="header-icon-btn" id="lockNowBtn" title="খাতা লক করুন">🔒</button>
+  </div>
+</header>
+
+<!-- ==================== ইনস্টল ব্যানার (গ্লোবাল, হোম ভিউতে দেখাবে) ==================== -->
+
+<!-- ==================== ভিউ: হোম / ড্যাশবোর্ড ==================== -->
+<section class="view active" id="view-home">
+  <div class="install-banner" id="installBanner">
+    📲 <span>এই অ্যাপটি হোম স্ক্রিনে ইনস্টল করে নিন — অফলাইনেও চলবে।</span>
+    <button id="installBtn">ইনস্টল করুন</button>
+  </div>
+
+  <div class="passbook">
+    <div class="passbook__label">বর্তমান জমা (নিট ব্যালেন্স)</div>
+    <div class="passbook__balance" id="netBalance">৳ ০</div>
+    <div class="passbook__split">
+      <div class="passbook__pill">
+        <div class="passbook__pill-label">মোট আয়</div>
+        <div class="passbook__pill-value" id="totalIncomeAll">৳ ০</div>
+      </div>
+      <div class="passbook__pill expense">
+        <div class="passbook__pill-label">মোট ব্যয়</div>
+        <div class="passbook__pill-value" id="totalExpenseAll">৳ ০</div>
+      </div>
+    </div>
+    <div class="passbook__stamp">হিসাব<br/>খাতা</div>
+  </div>
+
+  <div class="loan-summary">
+    <div class="passbook__pill" style="background:var(--gold-soft);">
+      <div class="passbook__pill-label">মোট ঋণ গ্রহণ</div>
+      <div class="passbook__pill-value" style="color:var(--gold);" id="loanTakenTotal">৳ ০</div>
+    </div>
+    <div class="passbook__pill" style="background:var(--line-soft);">
+      <div class="passbook__pill-label">মোট ঋণ পরিশোধ</div>
+      <div class="passbook__pill-value" style="color:var(--ink-soft);" id="loanRepaidTotal">৳ ০</div>
+    </div>
+  </div>
+
+  <div class="section-heading">
+    <h3>মাসিক রিপোর্ট</h3>
+    <div class="month-picker">
+      <button id="prevMonthBtn">‹</button>
+      <select id="reportMonthSelect"></select>
+      <button id="nextMonthBtn">›</button>
+    </div>
+  </div>
+
+  <div class="report-card">
+    <div class="bar-row">
+      <div class="bar-row__label">আয়</div>
+      <div class="bar-row__track"><div class="bar-row__fill" id="monthIncomeBar" style="width:0%"></div></div>
+      <div class="bar-row__value" id="monthIncomeVal">৳ ০</div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-row__label">ব্যয়</div>
+      <div class="bar-row__track"><div class="bar-row__fill expense" id="monthExpenseBar" style="width:0%"></div></div>
+      <div class="bar-row__value" id="monthExpenseVal">৳ ০</div>
+    </div>
+  </div>
+
+  <div class="section-heading">
+    <h3>খাত অনুযায়ী ব্যয়</h3>
+    <span class="eyebrow" id="expenseCatEyebrow">নির্বাচিত মাস</span>
+  </div>
+  <div class="report-card" id="expenseCategoryReport"></div>
+
+  <div class="section-heading">
+    <h3>খাত অনুযায়ী আয়</h3>
+    <span class="eyebrow">নির্বাচিত মাস</span>
+  </div>
+  <div class="report-card" id="incomeCategoryReport"></div>
+</section>
+
+<!-- ==================== ভিউ: আয় ==================== -->
+<section class="view" id="view-income">
+  <div class="section-heading">
+    <h3>আয়ের হিসাব</h3>
+    <span class="eyebrow" id="incomeTotalEyebrow"></span>
+  </div>
+  <div id="incomeList"></div>
+</section>
+
+<!-- ==================== ভিউ: ব্যয় ==================== -->
+<section class="view" id="view-expense">
+  <div class="section-heading">
+    <h3>ব্যয়ের হিসাব</h3>
+    <span class="eyebrow" id="expenseTotalEyebrow"></span>
+  </div>
+  <div id="expenseList"></div>
+</section>
+
+<!-- ==================== ভিউ: ঋণ ==================== -->
+<section class="view" id="view-loan">
+  <div class="section-heading">
+    <h3>ঋণের হিসাব</h3>
+    <span class="eyebrow" id="loanNetEyebrow"></span>
+  </div>
+  <div id="loanList"></div>
+</section>
+
+<!-- ==================== ভিউ: সেটিংস ==================== -->
+<section class="view" id="view-settings">
+  <div class="section-heading"><h3>প্রোফাইল</h3></div>
+  <div class="settings-card">
+    <div id="profileLoggedOut">
+      <p class="hint">গুগল দিয়ে সাইন-ইন করলে আপনার নাম ও ছবি অ্যাপে দেখাবে। এটি শুধু পরিচয় দেখানোর জন্য — ডাটা এখনও শুধু আপনার ফোনেই থাকে, ক্লাউডে সংরক্ষণের জন্য নিচে গিটহাব ব্যাকআপ ব্যবহার করুন। ইন্টারনেট সংযোগ ও একটি Google Client ID প্রয়োজন (README দেখুন)।</p>
+      <div class="form-field">
+        <label>Google Client ID</label>
+        <input type="text" id="googleClientIdInput" placeholder="xxxxxxxx.apps.googleusercontent.com" />
+      </div>
+      <button class="btn btn-outline" id="saveGoogleClientIdBtn">সংরক্ষণ করে সাইন-ইন বাটন দেখান</button>
+      <div id="googleBtnContainer" style="margin-top:12px;"></div>
+    </div>
+    <div id="profileLoggedIn" style="display:none;">
+      <div class="profile-row">
+        <img id="profileImg" src="" alt="" />
+        <div class="profile-row__meta">
+          <div class="profile-row__name" id="profileName"></div>
+          <div class="profile-row__email" id="profileEmail"></div>
+        </div>
+      </div>
+      <button class="btn btn-outline" id="signOutBtn" style="margin-top:12px;">সাইন-আউট</button>
+    </div>
+  </div>
+
+  <div class="section-heading"><h3>খাত ব্যবস্থাপনা</h3></div>
+  <div class="settings-card">
+    <h4>আয়ের খাত</h4>
+    <div class="category-chip-list" id="incomeCatChips"></div>
+    <div class="form-row" style="margin-top:8px;">
+      <div class="form-field" style="margin-bottom:0;"><input type="text" id="newIncomeCatInput" placeholder="নতুন খাতের নাম" /></div>
+      <button class="btn btn-primary" style="width:auto; padding:0 16px;" id="addIncomeCatBtn">যোগ করুন</button>
+    </div>
+  </div>
+  <div class="settings-card">
+    <h4>ব্যয়ের খাত</h4>
+    <div class="category-chip-list" id="expenseCatChips"></div>
+    <div class="form-row" style="margin-top:8px;">
+      <div class="form-field" style="margin-bottom:0;"><input type="text" id="newExpenseCatInput" placeholder="নতুন খাতের নাম" /></div>
+      <button class="btn btn-primary" style="width:auto; padding:0 16px;" id="addExpenseCatBtn">যোগ করুন</button>
+    </div>
+  </div>
+
+  <div class="section-heading"><h3>নিরাপত্তা</h3></div>
+  <div class="settings-card">
+    <h4>পিন লক (অফলাইনে কাজ করে)</h4>
+    <p class="hint">৪ ডিজিটের পিন সেট করলে অ্যাপ খোলার সময় পিন চাইবে। এটি সম্পূর্ণ অফলাইনে কাজ করে, ইন্টারনেট লাগে না।</p>
+    <button class="btn btn-outline" id="setPinBtn">পিন সেট / পরিবর্তন করুন</button>
+    <button class="btn btn-outline" id="removePinBtn" style="margin-top:8px; display:none;">পিন বন্ধ করুন</button>
+  </div>
+
+  <div class="section-heading"><h3>ডাটা ব্যাকআপ (গিটহাব)</h3></div>
+  <div class="settings-card">
+    <p class="hint">গিটহাবে আপনার ডাটা JSON ফাইল আকারে সংরক্ষণ করুন। প্রয়োজন হবে একটি Personal Access Token (repo স্কোপসহ), রিপোজিটরির মালিকের নাম ও রিপো নাম। বিস্তারিত নির্দেশনা README ফাইলে দেওয়া আছে।</p>
+    <div class="form-field">
+      <label>GitHub ইউজারনেম</label>
+      <input type="text" id="ghOwner" placeholder="যেমন: kafil-dev" />
+    </div>
+    <div class="form-field">
+      <label>রিপোজিটরির নাম</label>
+      <input type="text" id="ghRepo" placeholder="যেমন: hisab-khata-data" />
+    </div>
+    <div class="form-field">
+      <label>ফাইলের পাথ</label>
+      <input type="text" id="ghPath" placeholder="data/backup.json" value="data/backup.json" />
+    </div>
+    <div class="form-field">
+      <label>Personal Access Token</label>
+      <input type="password" id="ghToken" placeholder="ghp_xxxxxxxxxxxx" />
+    </div>
+    <button class="btn btn-outline" id="ghSaveSettingsBtn">সেটিংস সংরক্ষণ করুন</button>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="ghBackupBtn">⬆ ব্যাকআপ আপলোড</button>
+      <button class="btn btn-gold" id="ghRestoreBtn">⬇ পুনরুদ্ধার করুন</button>
+    </div>
+    <div class="status-line" id="ghStatus"></div>
+  </div>
+
+  <div class="section-heading"><h3>ফাইল ব্যাকআপ (অফলাইন)</h3></div>
+  <div class="settings-card">
+    <p class="hint">ইন্টারনেট ছাড়াই আপনার ডাটা একটি ফাইলে সংরক্ষণ করুন অথবা ফিরিয়ে আনুন।</p>
+    <div class="btn-row">
+      <button class="btn btn-outline" id="exportFileBtn">📤 এক্সপোর্ট (.json)</button>
+      <button class="btn btn-outline" id="importFileBtn">📥 ইমপোর্ট</button>
+    </div>
+    <input type="file" id="importFileInput" accept="application/json" style="display:none;" />
+  </div>
+
+  <div class="section-heading"><h3>বিপজ্জনক অঞ্চল</h3></div>
+  <div class="settings-card">
+    <button class="btn btn-danger" id="resetAllBtn">সব ডাটা মুছে ফেলুন</button>
+  </div>
+
+  <p style="text-align:center; color:var(--ink-soft); font-size:0.72rem; margin-top:20px;">হিসাবখাতা · সম্পূর্ণ অফলাইন · আপনার ডাটা আপনার ফোনেই থাকে</p>
+</section>
+
+<!-- ==================== ফ্লোটিং অ্যাড বাটন ==================== -->
+<button class="fab" id="fabBtn">+</button>
+
+<!-- ==================== নিচের ন্যাভিগেশন ==================== -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-view="home"><span class="nav-btn__icon">🏠</span>হোম</button>
+  <button class="nav-btn" data-view="income"><span class="nav-btn__icon">💰</span>আয়</button>
+  <button class="nav-btn" data-view="expense"><span class="nav-btn__icon">🧾</span>ব্যয়</button>
+  <button class="nav-btn" data-view="loan"><span class="nav-btn__icon">🤝</span>ঋণ</button>
+  <button class="nav-btn" data-view="settings"><span class="nav-btn__icon">⚙️</span>সেটিংস</button>
+</nav>
+
+<!-- ==================== মোডাল: আয়/ব্যয় ফর্ম ==================== -->
+<div class="modal-backdrop" id="txnModal">
+  <div class="modal-sheet">
+    <div class="modal-sheet__handle"></div>
+    <h3 id="txnModalTitle">নতুন আয় যোগ করুন</h3>
+    <form id="txnForm">
+      <input type="hidden" id="txnId" />
+      <input type="hidden" id="txnKind" />
+      <div class="form-field">
+        <label>তারিখ</label>
+        <input type="date" id="txnDate" required />
+      </div>
+      <div class="form-field">
+        <label>খাত</label>
+        <select id="txnCategory" required></select>
+      </div>
+      <div class="form-field">
+        <label>পরিমাণ (৳)</label>
+        <input type="number" id="txnAmount" min="0" step="0.01" inputmode="decimal" required />
+      </div>
+      <div class="form-field">
+        <label>নোট (ঐচ্ছিক)</label>
+        <input type="text" id="txnNote" placeholder="যেমন: বাজার খরচ" />
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-outline" id="txnDeleteBtn" style="display:none;">মুছে ফেলুন</button>
+        <button type="submit" class="btn btn-primary" id="txnSaveBtn">সংরক্ষণ করুন</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== মোডাল: ঋণ ফর্ম ==================== -->
+<div class="modal-backdrop" id="loanModal">
+  <div class="modal-sheet">
+    <div class="modal-sheet__handle"></div>
+    <h3 id="loanModalTitle">ঋণের নতুন নোট</h3>
+    <form id="loanForm">
+      <input type="hidden" id="loanId" />
+      <div class="type-toggle">
+        <button type="button" data-loan="নেওয়া" class="active">ঋণ গ্রহণ</button>
+        <button type="button" data-loan="পরিশোধ">ঋণ পরিশোধ</button>
+      </div>
+      <div class="form-field">
+        <label>তারিখ</label>
+        <input type="date" id="loanDate" required />
+      </div>
+      <div class="form-field">
+        <label>ব্যক্তি / প্রতিষ্ঠানের নাম</label>
+        <input type="text" id="loanPerson" placeholder="যার কাছ থেকে / যাকে" required />
+      </div>
+      <div class="form-field">
+        <label>পরিমাণ (৳)</label>
+        <input type="number" id="loanAmount" min="0" step="0.01" inputmode="decimal" required />
+      </div>
+      <div class="form-field">
+        <label>নোট (ঐচ্ছিক)</label>
+        <input type="text" id="loanNote" placeholder="বিস্তারিত" />
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-outline" id="loanDeleteBtn" style="display:none;">মুছে ফেলুন</button>
+        <button type="submit" class="btn btn-gold" id="loanSaveBtn">সংরক্ষণ করুন</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== মোডাল: এন্ট্রি টাইপ বেছে নিন (FAB থেকে) ==================== -->
+<div class="modal-backdrop" id="fabChooserModal">
+  <div class="modal-sheet">
+    <div class="modal-sheet__handle"></div>
+    <h3>কী যোগ করতে চান?</h3>
+    <button class="btn btn-primary" id="chooseIncomeBtn">💰 আয়</button>
+    <div class="btn-row">
+      <button class="btn btn-danger" id="chooseExpenseBtn">🧾 ব্যয়</button>
+      <button class="btn btn-gold" id="chooseLoanBtn">🤝 ঋণ</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://accounts.google.com/gsi/client" async defer onerror="window.__gsiFailed = true;"></script>
+<script src="./js/github-backup.js"></script>
+<script src="./js/app.js"></script>
+</body>
+</html>
